@@ -1,0 +1,23 @@
+{
+  "ownership": "explicit",
+  "defaults": {
+    "systemAgent": { "agentId": "chief" },
+    "model": { "primary": "${OPENCLAW_TEAM_MODEL}" },
+    "thinkingDefault": "low",
+    "skipBootstrap": true,
+    "subagents": {
+      "maxSpawnDepth": 1,
+      "maxChildrenPerAgent": 2,
+      "runTimeoutSeconds": 180,
+      "requireAgentId": true
+    }
+  },
+  "entries": {
+    "chief": {
+      "name": "Chief of Staff",
+      "workspace": "${OPENCLAW_STATE_DIR}/workspaces/chief",
+      "skills": [],
+      "subagents": { "allowAgents": [] }
+    }
+  }
+}

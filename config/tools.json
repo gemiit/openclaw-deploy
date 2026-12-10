@@ -1,0 +1,10 @@
+{
+  "profile": "minimal",
+  "alsoAllow": ["read", "write", "edit", "memory_search", "memory_get", "sessions_spawn", "sessions_yield", "subagents", "agents_wait"],
+  "deny": ["exec", "process", "apply_patch", "message", "browser", "cron", "gateway", "sessions_send", "nodes"],
+  "fs": { "workspaceOnly": true },
+  "elevated": { "enabled": false },
+  "sessions": { "visibility": "tree" },
+  "agentToAgent": { "enabled": false },
+  "swarm": { "enabled": true }
+}

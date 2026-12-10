@@ -1,0 +1,14 @@
+{
+  "gateway": { "$include": "./gateway.json" },
+  "agents": { "$include": "./agents.json" },
+  "channels": { "$include": "./channels.json" },
+  "plugins": { "$include": "./plugins.json" },
+  "tools": { "$include": "./tools.json" },
+  "session": { "dmScope": "per-account-channel-peer" },
+  "messages": {
+    "queue": { "mode": "followup", "allowCollaborativeSteering": false }
+  },
+  "bindings": [
+    { "type": "route", "agentId": "chief", "match": { "channel": "feishu", "accountId": "chief" } }
+  ]
+}

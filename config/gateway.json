@@ -1,0 +1,7 @@
+{
+  "mode": "local",
+  "auth": { "mode": "token" },
+  "controlUi": {
+    "allowedOrigins": ["http://127.0.0.1:${OPENCLAW_TEAM_HOST_PORT}"]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "enabled": true,
+  "allow": ["feishu", "kimi", "memory-core"],
+  "entries": {
+    "feishu": { "enabled": true },
+    "kimi": { "enabled": true }
+  }
+}

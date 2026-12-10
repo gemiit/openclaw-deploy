@@ -1,0 +1,59 @@
+name: openclaw-team
+
+x-common: &common
+  image: ${OPENCLAW_IMAGE:?set OPENCLAW_IMAGE}
+  init: true
+  env_file: .env
+  environment:
+    HOME: /home/node
+    OPENCLAW_STATE_DIR: /home/node/.openclaw
+    OPENCLAW_CONFIG_PATH: /home/node/.openclaw/openclaw.json
+    OPENCLAW_DISABLE_BONJOUR: "1"
+    OPENCLAW_TEAM_HOST_PORT: ${OPENCLAW_TEAM_HOST_PORT:-18790}
+    TZ: ${OPENCLAW_TEAM_TIMEZONE:-Asia/Shanghai}
+  volumes:
+    - type: bind
+      source: ${OPENCLAW_TEAM_STATE_DIR:-./data/state}
+      target: /home/node/.openclaw
+      bind:
+        create_host_path: false
+  cap_drop:
+    - NET_RAW
+    - NET_ADMIN
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  openclaw-gateway:
+    <<: *common
+    restart: unless-stopped
+    stop_grace_period: 60s
+    ports:
+      - "127.0.0.1:${OPENCLAW_TEAM_HOST_PORT:-18790}:18789"
+    command: ["node", "dist/index.js", "gateway", "--bind", "lan", "--port", "18789"]
+    healthcheck:
+      test: ["CMD", "node", "dist/docker-healthcheck.js"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  openclaw-init:
+    <<: *common
+    profiles: ["setup"]
+    volumes:
+      - type: bind
+        source: ${OPENCLAW_TEAM_STATE_DIR:-./data/state}
+        target: /home/node/.openclaw
+        bind:
+          create_host_path: false
+      - type: bind
+        source: .
+        target: /opt/openclaw-deploy
+        read_only: true
+    entrypoint: ["sh", "/opt/openclaw-deploy/scripts/init.sh", "/opt/openclaw-deploy"]
