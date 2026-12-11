@@ -24,6 +24,8 @@
     "accounts": {
       "chief": {
         "dmPolicy": "allowlist",
+        "renderMode": "card",
+        "streaming": { "mode": "partial" },
         "appId": "${FEISHU_CHIEF_APP_ID}",
         "appSecret": { "source": "env", "provider": "default", "id": "FEISHU_CHIEF_APP_SECRET" },
         "allowFrom": ["${FEISHU_CHIEF_OWNER_OPEN_ID}"]
