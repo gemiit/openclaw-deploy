@@ -2,7 +2,7 @@
 
 目前运行一个主 Agent `chief`。它采用 OpenClaw 官方 **Chief of Staff**（`coordinator`）角色，通过飞书私聊接收任务，由 Kimi Coding 执行。只有白名单用户可以私聊。
 
-部署使用 OpenClaw `2026.12.7-browser`，飞书和 Kimi 插件均固定为 `2026.12.7`。[角色目录](agents/chief/)中的四个 Markdown 文件是同版本官方 CLI 生成的原件，初始化时复制到运行工作区。 [官方角色模板](https://docs.openclaw.ai/cli/agents#role-templates)
+部署使用 OpenClaw `2026.12.7-browser`，飞书、Kimi 和 Parallel 插件均固定为 `2026.12.7`。[角色目录](agents/chief/)中的四个 Markdown 文件是同版本官方 CLI 生成的原件，初始化时复制到运行工作区。 [官方角色模板](https://docs.openclaw.ai/cli/agents#role-templates)
 
 ## 首次部署
 
@@ -59,6 +59,31 @@ docker compose exec -T openclaw-gateway node dist/index.js models list --provide
 ```
 
 确认飞书账号绑定到 `chief`。用白名单账号私聊机器人，收到回复后，再核对白名单外的账号无法获得回复。模型列表用于确认模型配置，私聊回复用于验证实际调用。
+
+## 联网与执行工具
+
+- `web_search` 用免密钥的 Parallel Search (Free) 查找公开网页。 [搜索文档](https://docs.openclaw.ai/tools/parallel-search)
+- `web_fetch` 读取指定 URL 的正文。 [网页读取文档](https://docs.openclaw.ai/tools/web-fetch)
+- `browser` 使用镜像内置的无界面 Chromium 和托管的 `openclaw` 浏览器配置。为兼容容器环境，Chromium 以 `browser.noSandbox: true` 启动。 [浏览器容器排障](https://docs.openclaw.ai/tools/browser-linux-troubleshooting)
+- `exec` 在 Gateway 容器中执行命令，后台进程由 `process` 查看和管理。 [命令执行文档](https://docs.openclaw.ai/tools/exec)
+
+首次初始化会应用以上配置。已有部署使用仓库默认工具和插件配置时，在更新仓库后执行以下命令。
+
+```sh
+docker compose stop openclaw-gateway &&
+docker compose run --rm --no-deps --entrypoint sh openclaw-init -ec '
+  node dist/index.js plugins install npm:@openclaw/parallel-plugin@2026.12.7 --force --accept-capabilities
+  cp /opt/openclaw-deploy/config/tools.json /opt/openclaw-deploy/config/plugins.json "$OPENCLAW_STATE_DIR/"
+  node -p "JSON.stringify({browser: require(\"/opt/openclaw-deploy/config/openclaw.json\").browser})" |
+    node dist/index.js config patch --stdin
+  node dist/index.js config validate
+' &&
+docker compose up -d --wait openclaw-gateway
+```
+
+如果已有自定义配置，在状态目录的 `tools.json` 和 `plugins.json` 中合并仓库新增的工具与插件设置，再执行配置校验和启动。
+
+验证时可以在飞书私聊分别让 `chief` 读取 `https://example.com` 的正文、用浏览器打开该页面，以及运行 `pwd` 查看工作目录。
 
 ## 日常维护
 

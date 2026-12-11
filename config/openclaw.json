@@ -4,6 +4,12 @@
   "channels": { "$include": "./channels.json" },
   "plugins": { "$include": "./plugins.json" },
   "tools": { "$include": "./tools.json" },
+  "browser": {
+    "enabled": true,
+    "defaultProfile": "openclaw",
+    "headless": true,
+    "noSandbox": true
+  },
   "session": { "dmScope": "per-account-channel-peer" },
   "messages": {
     "queue": { "mode": "followup", "allowCollaborativeSteering": false }

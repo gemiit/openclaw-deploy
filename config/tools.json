@@ -1,10 +1,15 @@
 {
   "profile": "minimal",
-  "alsoAllow": ["read", "write", "edit", "memory_search", "memory_get", "sessions_spawn", "sessions_yield", "subagents", "agents_wait"],
-  "deny": ["exec", "process", "apply_patch", "message", "browser", "cron", "gateway", "sessions_send", "nodes"],
+  "alsoAllow": ["read", "write", "edit", "memory_search", "memory_get", "sessions_spawn", "sessions_yield", "subagents", "agents_wait", "web_search", "web_fetch", "browser", "exec", "process"],
+  "deny": ["apply_patch", "message", "cron", "gateway", "sessions_send", "nodes"],
   "fs": { "workspaceOnly": true },
   "elevated": { "enabled": false },
   "sessions": { "visibility": "tree" },
   "agentToAgent": { "enabled": false },
-  "swarm": { "enabled": true }
+  "swarm": { "enabled": true },
+  "exec": { "host": "gateway" },
+  "web": {
+    "search": { "enabled": true, "provider": "parallel-free" },
+    "fetch": { "enabled": true }
+  }
 }

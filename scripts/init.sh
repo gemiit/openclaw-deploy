@@ -52,6 +52,7 @@ printf '{}\n' > "$staged_config"
 # config so the gateway cannot see an incomplete set of channel bindings.
 OPENCLAW_CONFIG_PATH=$staged_config node dist/index.js plugins install npm:@openclaw/kimi-provider@2026.12.7 --force --accept-capabilities
 OPENCLAW_CONFIG_PATH=$staged_config node dist/index.js plugins install npm:@openclaw/feishu@2026.12.7 --force --accept-capabilities
+OPENCLAW_CONFIG_PATH=$staged_config node dist/index.js plugins install npm:@openclaw/parallel-plugin@2026.12.7 --force --accept-capabilities
 
 copy_if_missing() {
   if [ ! -e "$2" ]; then

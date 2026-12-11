@@ -1,8 +1,10 @@
 {
   "enabled": true,
-  "allow": ["feishu", "kimi", "memory-core"],
+  "allow": ["feishu", "kimi", "memory-core", "parallel", "browser"],
   "entries": {
     "feishu": { "enabled": true },
-    "kimi": { "enabled": true }
+    "kimi": { "enabled": true },
+    "parallel": { "enabled": true },
+    "browser": { "enabled": true }
   }
 }
