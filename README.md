@@ -67,26 +67,125 @@ docker compose exec -T openclaw-gateway node dist/index.js models list --provide
 - `browser` 使用镜像内置的无界面 Chromium 和托管的 `openclaw` 浏览器配置。为兼容容器环境，Chromium 以 `browser.noSandbox: true` 启动。 [浏览器容器排障](https://docs.openclaw.ai/tools/browser-linux-troubleshooting)
 - `exec` 在 Gateway 容器中执行命令，后台进程由 `process` 查看和管理。 [命令执行文档](https://docs.openclaw.ai/tools/exec)
 
-首次初始化会应用以上配置。已有部署使用仓库默认工具和插件配置时，在更新仓库后执行以下命令。
-
-```sh
-docker compose stop openclaw-gateway &&
-docker compose run --rm --no-deps --entrypoint sh openclaw-init -ec '
-  node dist/index.js plugins install npm:@openclaw/parallel-plugin@2026.12.7 --force --accept-capabilities
-  cp /opt/openclaw-deploy/config/tools.json /opt/openclaw-deploy/config/plugins.json "$OPENCLAW_STATE_DIR/"
-  node -p "JSON.stringify({browser: require(\"/opt/openclaw-deploy/config/openclaw.json\").browser})" |
-    node dist/index.js config patch --stdin
-  node dist/index.js config validate
-' &&
-docker compose up -d --wait openclaw-gateway
-```
-
-如果已有自定义配置，在状态目录的 `tools.json` 和 `plugins.json` 中合并仓库新增的工具与插件设置，再执行配置校验和启动。
-
 验证时可以在飞书私聊分别让 `chief` 读取 `https://example.com` 的正文、用浏览器打开该页面，以及运行 `pwd` 查看工作目录。
 
-## 日常维护
+## 更新已有部署
 
-- 修改 `.env` 后执行 `docker compose up -d --force-recreate --wait openclaw-gateway`。
-- [config/](config/) 和 [agents/](agents/) 是初始化模板。运行中的配置和工作区位于状态目录。修改角色时先备份，再更新实际工作区文件。对已有部署重新运行初始化只会校验配置。
-- 备份时先停止 Gateway，将 `.env` 和整个状态目录存入受限目录，再启动服务。状态目录包含会话、记忆、认证数据和插件记录。
+### 1. 查看变更
+
+在部署机的仓库目录、同一个 shell 中执行。后续命令使用这里记录的提交和路径。
+
+```sh
+previous_commit=$(git rev-parse HEAD)
+git switch main &&
+git pull --ff-only &&
+git diff --name-status "$previous_commit" HEAD
+```
+
+文档更新到这一步即可。需要更新实例时，通过现有容器查出实际挂载目录，停止 Gateway 后备份。
+
+```sh
+gateway_id=$(docker compose ps -a -q openclaw-gateway)
+state_dir=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/home/node/.openclaw"}}{{.Source}}{{end}}{{end}}' "$gateway_id")
+
+test -n "$state_dir" &&
+docker compose stop openclaw-gateway &&
+mkdir -p backups &&
+backup=$(mktemp -d "$PWD/backups/update.XXXXXXXX") &&
+(
+  umask 077
+  printf '%s\n' "$previous_commit" > "$backup/commit" &&
+  printf '%s\n' "$state_dir" > "$backup/state-dir" &&
+  install -m 600 .env "$backup/.env" &&
+  sudo tar -C "$state_dir" -czf - . > "$backup/state.tar.gz" &&
+  printf '备份目录 %s\n' "$backup"
+)
+```
+
+### 2. 应用变更
+
+如果本次变更涉及环境变量，查看差异并编辑部署机的 `.env`。
+
+```sh
+git diff "$previous_commit" HEAD -- .env.example docker-compose.yml
+vi .env
+```
+
+若切换状态目录，将备份解压到 `.env` 指定的新目录，并把同一 shell 中的 `state_dir` 改为新目录的绝对路径，再应用后续变更。
+
+如果镜像版本变更，拉取新镜像。后续插件安装和配置校验会使用这份镜像。
+
+```sh
+docker compose pull openclaw-gateway
+```
+
+如果新增或升级 npm 插件，先按发布说明输入完整包名和版本，例如 `npm:@scope/package@版本`，然后安装。 [插件管理](https://docs.openclaw.ai/plugins/manage-plugins)
+
+```sh
+printf '插件包名和版本：'
+IFS= read -r plugin_spec
+test -n "$plugin_spec" &&
+docker compose run --rm --no-deps --entrypoint node openclaw-init \
+  dist/index.js plugins install "$plugin_spec" --force --accept-capabilities
+```
+
+对本次需要应用的每个配置或工作区模板运行 `merge_template`。它以旧模板为基准合并运行文件和新模板。有冲突时原文件仍可用，先手工合并相关字段再继续。
+
+```sh
+merge_template() (
+  set -eu
+  template=$1
+  case "$template" in
+    config/*) target="$state_dir/${template#config/}" ;;
+    agents/*) target="$state_dir/workspaces/${template#agents/}" ;;
+    *) printf '请选择 config/ 或 agents/ 下的模板\n' >&2; exit 1 ;;
+  esac
+  git ls-files --error-unmatch -- "$template" >/dev/null
+  test -f "$template"
+  if ! sudo test -e "$target"; then
+    parent=$(dirname "$target")
+    sudo test -d "$parent" || sudo install -d -m 700 -o 1000 -g 1000 "$parent"
+    sudo install -m 600 -o 1000 -g 1000 "$template" "$target"
+    exit 0
+  fi
+  scratch=$(mktemp -d)
+  trap 'rm -rf "$scratch"' EXIT
+  git show "$previous_commit:$template" > "$scratch/base"
+  sudo cat "$target" > "$scratch/current"
+  git merge-file -p "$scratch/current" "$scratch/base" "$template" > "$scratch/merged"
+  sudo install -m 600 -o 1000 -g 1000 "$scratch/merged" "$target"
+)
+
+# 将路径换成本次更新中需要应用的文件。
+merge_template config/gateway.json
+```
+
+`git pull` 更新仓库模板。Gateway 从挂载的状态目录读取实际配置和工作区，已有配置时重新运行 `openclaw-init` 只会校验配置。
+
+### 3. 校验并启动
+
+```sh
+docker compose config --quiet &&
+docker compose run --rm --no-deps --entrypoint node openclaw-init dist/index.js config validate &&
+docker compose up -d --force-recreate --wait openclaw-gateway
+```
+
+启动后用 `docker compose ps` 确认服务健康，再按本次变更验证功能。遇到配置警告时，可在 Gateway 容器内用 `node dist/index.js config get <配置路径>` 查看实际生效的值。改过飞书路由、模型或工具时，用白名单账号私聊 `chief` 做一次对应的验证。
+
+### 回滚
+
+将 `backup` 指向第 1 步输出的备份目录。以下命令切回当时的仓库提交和 `.env`，并将状态恢复到备份时间点。回滚前的状态会移到单独目录。
+
+```sh
+state_dir=$(cat "$backup/state-dir")
+test -n "$state_dir" && test -s "$backup/state.tar.gz" &&
+docker compose stop openclaw-gateway &&
+git switch --detach "$(cat "$backup/commit")" &&
+install -m 600 "$backup/.env" .env &&
+hold=$(sudo mktemp -d "${state_dir}.before-restore.XXXXXXXX") &&
+sudo mv "$state_dir" "$hold/state" &&
+sudo install -d -m 700 -o 1000 -g 1000 "$state_dir" &&
+sudo tar -C "$state_dir" -xzf "$backup/state.tar.gz"
+```
+
+恢复完成后，执行第 3 步校验并启动。
